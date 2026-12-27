@@ -5,7 +5,7 @@ import { SalesService } from '../../../core/services/sales.service';
 import { ReversalService } from '../../../core/services/reversal.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { RetailSale, RetailSummary, SalesMeta, SalesFilter } from '../../../core/models/sales.model';
+import { RetailSale, RetailSummary, SalesMeta, SalesFilter, ProductSearchSummary } from '../../../core/models/sales.model';
 
 type Preset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' | 'custom' | '';
 
@@ -66,6 +66,88 @@ type Preset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' |
           </div>
         </div>
       </div>
+
+      <!-- Product / Receipt Search Bar -->
+      <div class="search-card">
+        <div class="search-box">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 search-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input type="text" class="search-input"
+                 placeholder="Search by product name or receipt number in selected period..."
+                 [(ngModel)]="searchQuery"
+                 (focus)="showSuggestions = true"
+                 (ngModelChange)="onSearchChange()">
+          @if (searchQuery) {
+            <button type="button" class="chip" (click)="clearSearch()">Clear</button>
+          }
+        </div>
+
+        @if (showSuggestions && productSuggestions.length > 0) {
+          <div class="suggestions-dropdown">
+            <div class="suggestions-header">Similar products — click to select</div>
+            @for (name of productSuggestions; track name) {
+              <button type="button" class="suggestion-item" (click)="selectProduct(name)">
+                <span>{{ name }}</span>
+                <span class="suggestion-tag">Select</span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Selected / Matched Product Details -->
+      @if (productSummary) {
+        <div class="product-summary-banner">
+          <div class="product-summary-head">
+            <div>
+              <span class="text-xs uppercase tracking-wider" style="color: #9ca3af;">
+                {{ filter.exact_product ? 'Selected Product Details' : 'Product Match Summary' }}
+              </span>
+              <div class="text-base font-bold" style="color: #4ade80;">{{ productSummary.query }}</div>
+            </div>
+            @if (productSummary.last_sold_at) {
+              <div class="text-xs" style="color: #9ca3af;">
+                Last sold: <strong style="color: #f0fdf4;">{{ productSummary.last_sold_at | date:'d MMM y, h:mm a' }}</strong>
+              </div>
+            }
+          </div>
+          <div class="product-details-grid">
+            <div class="detail-stat">
+              <span class="detail-label">Times Sold</span>
+              <span class="detail-val">{{ productSummary.times_sold }}</span>
+            </div>
+            <div class="detail-stat">
+              <span class="detail-label">Total Units</span>
+              <span class="detail-val">{{ productSummary.total_quantity }}</span>
+            </div>
+            <div class="detail-stat">
+              <span class="detail-label">Avg Unit Price</span>
+              <span class="detail-val">GH₵{{ (productSummary.avg_unit_price || 0) | number:'1.2-2' }}</span>
+            </div>
+            @if (isAdmin) {
+              <div class="detail-stat">
+                <span class="detail-label">Revenue</span>
+                <span class="detail-val text-green">GH₵{{ productSummary.total_revenue | number:'1.2-2' }}</span>
+              </div>
+              @if (productSummary.total_cost !== undefined) {
+                <div class="detail-stat">
+                  <span class="detail-label">Cost</span>
+                  <span class="detail-val text-blue">GH₵{{ productSummary.total_cost | number:'1.2-2' }}</span>
+                </div>
+              }
+              @if (productSummary.total_profit !== undefined) {
+                <div class="detail-stat">
+                  <span class="detail-label">Profit</span>
+                  <span class="detail-val" [class.text-green]="productSummary.total_profit >= 0" [class.text-red]="productSummary.total_profit < 0">
+                    GH₵{{ productSummary.total_profit | number:'1.2-2' }}
+                  </span>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      }
 
       <!-- Summary Cards -->
       @if (summary) {
@@ -129,7 +211,7 @@ type Preset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' |
                 </tr>
               </thead>
               <tbody>
-                @for (sale of sales; track sale.id) {
+                @for (sale of displayedSales; track sale.id) {
                   <tr class="table-row" (click)="openReceipt(sale)">
                     <td>
                       <span class="receipt-badge">{{ sale.receipt_number }}</span>
@@ -397,6 +479,23 @@ type Preset = 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' |
 
     /* Filter card */
     .filter-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 1rem; padding: 1.25rem; margin-bottom: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+    .search-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07); border-radius: 1rem; padding: 0.75rem 1rem; margin-bottom: 1.25rem; position: relative; }
+    .search-box { display: flex; align-items: center; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 0.625rem; padding: 0.5rem 1rem; gap: 0.5rem; transition: border-color 0.2s; }
+    .search-box:focus-within { border-color: rgba(74,222,128,0.5); }
+    .search-icon { color: #9ca3af; shrink: 0; }
+    .search-input { background: transparent; border: none; outline: none; color: #f0fdf4; font-size: 0.875rem; width: 100%; }
+    .search-input::placeholder { color: #6b7280; }
+    .suggestions-dropdown { margin-top: 0.5rem; border-radius: 0.75rem; background: #0e1c0e; border: 1px solid rgba(74,222,128,0.25); overflow: hidden; max-height: 240px; overflow-y: auto; }
+    .suggestions-header { padding: 0.4rem 0.85rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: #9ca3af; background: rgba(255,255,255,0.03); border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .suggestion-item { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.85rem; background: transparent; border: none; border-bottom: 1px solid rgba(255,255,255,0.04); color: #f0fdf4; font-size: 0.85rem; text-align: left; cursor: pointer; transition: background 0.15s; }
+    .suggestion-item:hover { background: rgba(74,222,128,0.12); }
+    .suggestion-tag { font-size: 0.7rem; color: #4ade80; font-weight: 600; }
+    .product-summary-banner { display: flex; flex-direction: column; gap: 0.85rem; padding: 1rem 1.25rem; margin-bottom: 1.25rem; border-radius: 1rem; background: rgba(74,222,128,0.06); border: 1px solid rgba(74,222,128,0.22); }
+    .product-summary-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .product-details-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem; }
+    .detail-stat { background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.06); border-radius: 0.625rem; padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.2rem; }
+    .detail-label { font-size: 0.7rem; color: #9ca3af; text-transform: uppercase; }
+    .detail-val { font-size: 1rem; font-weight: 700; color: #f0fdf4; }
 
     .preset-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .chip { padding: 0.375rem 0.875rem; border-radius: 9999px; font-size: 0.8125rem; font-weight: 500; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04); color: #9ca3af; cursor: pointer; transition: all .2s; }
@@ -563,10 +662,128 @@ export class RetailSales implements OnInit {
     preset: 'today',
     payment_method: '',
     status: '',
+    search: '',
+    exact_product: false,
   };
+  searchQuery = '';
+  productSummary: ProductSearchSummary | null = null;
+  productSuggestions: string[] = [];
+  showSuggestions = false;
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.load();
+  }
+
+  get displayedSales(): RetailSale[] {
+    const q = this.searchQuery.trim().toLowerCase();
+    if (!q) return this.sales;
+    return this.sales.filter((s) => {
+      if (this.filter.exact_product) {
+        return (s.items || []).some((i) => i.product_name.toLowerCase() === q);
+      }
+      return (
+        (s.receipt_number && s.receipt_number.toLowerCase().includes(q)) ||
+        (s.items || []).some((i) => i.product_name.toLowerCase().includes(q))
+      );
+    });
+  }
+
+  private computeLocalSearchMetrics(salesList: RetailSale[], rawQuery: string, exact: boolean) {
+    const q = rawQuery.trim().toLowerCase();
+    if (!q) {
+      this.productSuggestions = [];
+      this.productSummary = null;
+      return;
+    }
+
+    const nameSet = new Set<string>();
+    for (const s of salesList) {
+      for (const item of s.items || []) {
+        if (item.product_name.toLowerCase().includes(q)) {
+          nameSet.add(item.product_name);
+        }
+      }
+    }
+    this.productSuggestions = Array.from(nameSet).sort().slice(0, 10);
+
+    let timesSold = 0;
+    let totalQty = 0;
+    let totalRev = 0;
+    let totalCost = 0;
+    let totalProfit = 0;
+    let priceSum = 0;
+    let matchedItems = 0;
+    let lastSoldAt: string | null = null;
+
+    for (const s of salesList) {
+      let saleMatched = false;
+      for (const item of s.items || []) {
+        const name = item.product_name.toLowerCase();
+        const isMatch = exact ? name === q : name.includes(q);
+        if (isMatch) {
+          saleMatched = true;
+          const qty = Number(item.quantity || 0);
+          const unitPrice = Number(item.unit_price || 0);
+          const costPrice = Number(item.cost_price || 0);
+          const sub = Number(item.subtotal || unitPrice * qty);
+          totalQty += qty;
+          totalRev += sub;
+          totalCost += costPrice * qty;
+          totalProfit += (unitPrice - costPrice) * qty;
+          priceSum += unitPrice;
+          matchedItems += 1;
+        }
+      }
+      if (saleMatched) {
+        timesSold += 1;
+        if (!lastSoldAt || new Date(s.created_at) > new Date(lastSoldAt)) {
+          lastSoldAt = s.created_at;
+        }
+      }
+    }
+
+    this.productSummary = {
+      query: rawQuery.trim(),
+      times_sold: timesSold,
+      total_quantity: totalQty,
+      total_revenue: totalRev,
+      avg_unit_price: matchedItems > 0 ? priceSum / matchedItems : 0,
+      last_sold_at: lastSoldAt,
+      ...(this.isAdmin ? { total_cost: totalCost, total_profit: totalProfit } : {}),
+    };
+  }
+
+  onSearchChange() {
+    this.filter.exact_product = false;
+    this.showSuggestions = true;
+    this.computeLocalSearchMetrics(this.sales, this.searchQuery, false);
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => {
+      this.filter.search = this.searchQuery.trim();
+      this.load(1);
+    }, 300);
+  }
+
+  selectProduct(name: string) {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchQuery = name;
+    this.filter.search = name;
+    this.filter.exact_product = true;
+    this.showSuggestions = false;
+    this.computeLocalSearchMetrics(this.sales, name, true);
+    this.load(1);
+  }
+
+  clearSearch() {
+    if (this.searchTimer) clearTimeout(this.searchTimer);
+    this.searchQuery = '';
+    this.filter.search = '';
+    this.filter.exact_product = false;
+    this.productSuggestions = [];
+    this.productSummary = null;
+    this.showSuggestions = false;
+    this.load(1);
   }
 
   setPreset(value: Preset) {
@@ -591,6 +808,12 @@ export class RetailSales implements OnInit {
         this.sales   = res.data;
         this.meta    = res.meta;
         this.summary = res.summary;
+        if (res.product_summary) {
+          this.productSummary     = res.product_summary;
+          this.productSuggestions = res.product_suggestions ?? [];
+        } else {
+          this.computeLocalSearchMetrics(this.sales, this.searchQuery, !!this.filter.exact_product);
+        }
         this.loading = false;
         this.cdr.detectChanges();
       },

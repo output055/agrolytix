@@ -74,6 +74,17 @@ export interface WholesaleSummary {
   total_collected: number;
 }
 
+export interface ProductSearchSummary {
+  query: string;
+  times_sold: number;
+  total_quantity: number;
+  total_revenue: number;
+  total_cost?: number;
+  total_profit?: number;
+  avg_unit_price?: number;
+  last_sold_at?: string | null;
+}
+
 export interface SalesFilter {
   preset: 'today' | 'yesterday' | 'this_week' | 'this_month' | 'this_year' | 'custom' | '';
   date_from?: string;
@@ -82,4 +93,6 @@ export interface SalesFilter {
   status?: string;
   worker_id?: number | null;
   client_id?: number | null;
+  search?: string;
+  exact_product?: boolean;
 }

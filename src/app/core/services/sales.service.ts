@@ -18,6 +18,8 @@ export class SalesService {
     if (filter.payment_method) params = params.set('payment_method', filter.payment_method);
     if (filter.status)         params = params.set('status', filter.status);
     if (filter.worker_id)      params = params.set('worker_id', String(filter.worker_id));
+    if (filter.search?.trim()) params = params.set('search', filter.search.trim());
+    if (filter.exact_product)  params = params.set('exact_product', '1');
     return this.http.get(`${this.apiUrl}/sales/retail`, { params });
   }
 
@@ -34,6 +36,8 @@ export class SalesService {
     if (filter.status)         params = params.set('status', filter.status);
     if (filter.worker_id)      params = params.set('worker_id', String(filter.worker_id));
     if (filter.client_id)      params = params.set('client_id', String(filter.client_id));
+    if (filter.search?.trim()) params = params.set('search', filter.search.trim());
+    if (filter.exact_product)  params = params.set('exact_product', '1');
     return this.http.get(`${this.apiUrl}/sales/wholesale`, { params });
   }
 
